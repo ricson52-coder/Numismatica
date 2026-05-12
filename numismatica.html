@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Numismateca — Catálogo de Monedas</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@300;400;500&family=Cormorant+Garamond:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #c9a84c;
+    --gold-light: #e8cc7e;
+    --gold-dark: #8a6a1e;
+    --bg: #0e0c09;
+    --bg2: #161209;
+    --bg3: #1e1810;
+    --surface: #221e14;
+    --surface2: #2d2818;
+    --border: #3a3020;
+    --text: #f0e8d0;
+    --text-muted: #8a7d60;
+    --text-dim: #4a4030;
+    --red: #c44;
+    --green: #6a9;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Grain overlay ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 9999; opacity: .5;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 64px;
+    background: linear-gradient(to bottom, #1a1508, var(--bg));
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(8px);
+  }
+
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    color: var(--gold);
+    letter-spacing: .04em;
+    display: flex; align-items: center; gap: .6rem;
+  }
+  .logo span { font-style: italic; color: var(--gold-light); }
+
+  .logo-coin {
+    width: 32px; height: 32px;
+    background: radial-gradient(circle at 35% 35%, var(--gold-light), var(--gold-dark));
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--gold-dark), 0 0 12px rgba(201,168,76,.3);
+    flex-shrink: 0;
+  }
+
+  .header-actions { display: flex; gap: .5rem; }
+
+  /* ── Layout ── */
+  .shell {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    min-height: calc(100vh - 64px);
+  }
+
+  /* ── Sidebar ── */
+  aside {
+    border-right: 1px solid var(--border);
+    padding: 1.5rem 1rem;
+    display: flex; flex-direction: column; gap: 1.5rem;
+    background: var(--bg2);
+  }
+
+  .sidebar-section label {
+    font-size: .65rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    display: block; margin-bottom: .6rem;
+  }
+
+  .search-wrap {
+    position: relative;
+  }
+  .search-wrap input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: .5rem .75rem .5rem 2rem;
+    font-family: 'DM Mono', monospace;
+    font-size: .8rem;
+    border-radius: 4px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .search-wrap input:focus { border-color: var(--gold-dark); }
+  .search-wrap::before {
+    content: '⌕';
+    position: absolute; left: .5rem; top: 50%; transform: translateY(-50%);
+    color: var(--text-muted); font-size: 1rem; pointer-events: none;
+  }
+
+  select, input[type="text"], input[type="number"] {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: .45rem .6rem;
+    font-family: 'DM Mono', monospace;
+    font-size: .8rem;
+    border-radius: 4px;
+    outline: none;
+    width: 100%;
+    transition: border-color .2s;
+  }
+  select:focus, input:focus { border-color: var(--gold-dark); }
+  select option { background: var(--surface2); }
+
+  .filter-row { display: flex; gap: .4rem; }
+  .filter-row select { flex: 1; }
+
+  .stats-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: .8rem;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: .5rem;
+  }
+  .stat { text-align: center; }
+  .stat-val {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    color: var(--gold);
+    display: block;
+  }
+  .stat-lbl { font-size: .6rem; color: var(--text-muted); letter-spacing: .08em; text-transform: uppercase; }
+
+  /* ── Main ── */
+  main { padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .view-toggle { display: flex; gap: .25rem; }
+  .view-btn {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text-muted); padding: .4rem .65rem; border-radius: 4px;
+    cursor: pointer; font-size: .85rem; transition: all .15s;
+  }
+  .view-btn.active { background: var(--gold-dark); border-color: var(--gold); color: var(--gold-light); }
+
+  /* ── Buttons ── */
+  .btn {
+    padding: .45rem 1rem; border-radius: 4px; cursor: pointer;
+    font-family: 'DM Mono', monospace; font-size: .78rem; border: none;
+    transition: all .15s; letter-spacing: .04em;
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, var(--gold-dark), var(--gold));
+    color: #0e0c09; font-weight: 500;
+  }
+  .btn-gold:hover { filter: brightness(1.15); }
+  .btn-outline {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .btn-outline:hover { border-color: var(--gold-dark); color: var(--gold); }
+  .btn-danger { background: #4a1515; border: 1px solid #7a2020; color: #e88; }
+  .btn-danger:hover { background: #6a2020; }
+
+  /* ── Grid view ── */
+  .coin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 1rem;
+  }
+
+  .coin-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all .2s;
+    position: relative;
+  }
+  .coin-card:hover {
+    border-color: var(--gold-dark);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,.4), 0 0 0 1px var(--gold-dark);
+  }
+
+  .coin-img-wrap {
+    background: radial-gradient(ellipse at center, #2a2416, #111);
+    height: 130px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 3.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .coin-img-wrap::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 30% 30%, rgba(201,168,76,.08), transparent 60%);
+  }
+
+  .coin-img {
+    width: 90px; height: 90px; object-fit: cover;
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px var(--gold-dark), 0 4px 16px rgba(0,0,0,.6);
+  }
+
+  .coin-body { padding: .75rem; }
+  .coin-country {
+    font-size: .6rem; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: .15rem;
+  }
+  .coin-name {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1rem; font-weight: 600; line-height: 1.2;
+    color: var(--text); margin-bottom: .3rem;
+  }
+  .coin-meta { display: flex; justify-content: space-between; align-items: center; }
+  .coin-year { font-size: .7rem; color: var(--text-muted); }
+  .grade-badge {
+    font-size: .6rem; padding: .15rem .4rem; border-radius: 3px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text-muted); letter-spacing: .06em;
+  }
+  .grade-unc { background: #1a2a1a; border-color: #3a6a3a; color: var(--green); }
+  .grade-vf  { background: #1a1f2a; border-color: #3a4a6a; color: #7ab; }
+
+  /* ── Table view ── */
+  .coin-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+  .coin-table th {
+    text-align: left; padding: .5rem .75rem;
+    font-size: .6rem; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--text-muted); border-bottom: 1px solid var(--border);
+    cursor: pointer; user-select: none;
+  }
+  .coin-table th:hover { color: var(--gold); }
+  .coin-table td {
+    padding: .55rem .75rem; border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+  .coin-table tr:hover td { background: var(--surface2); }
+  .coin-table tr { cursor: pointer; }
+
+  /* ── Empty state ── */
+  .empty-state {
+    text-align: center; padding: 4rem 2rem;
+    color: var(--text-muted);
+  }
+  .empty-state .empty-icon { font-size: 4rem; margin-bottom: 1rem; opacity: .3; }
+  .empty-state h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem; color: var(--text-dim); margin-bottom: .5rem;
+  }
+  .empty-state p { font-size: .8rem; }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.75);
+    z-index: 200; display: flex; align-items: center; justify-content: center;
+    padding: 1rem; backdrop-filter: blur(4px);
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    width: 100%; max-width: 660px;
+    max-height: 90vh; overflow-y: auto;
+    transform: translateY(12px); transition: transform .2s;
+    box-shadow: 0 24px 64px rgba(0,0,0,.6);
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.2rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem; color: var(--gold);
+  }
+  .modal-close {
+    background: none; border: none; color: var(--text-muted);
+    font-size: 1.4rem; cursor: pointer; line-height: 1;
+    transition: color .15s;
+  }
+  .modal-close:hover { color: var(--text); }
+
+  .modal-body { padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  .form-group { display: flex; flex-direction: column; gap: .3rem; }
+  .form-group.full { grid-column: 1 / -1; }
+  .form-group label { font-size: .65rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-muted); }
+  .form-group textarea {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); font-family: 'DM Mono', monospace; font-size: .8rem;
+    padding: .5rem .7rem; border-radius: 4px; resize: vertical; min-height: 70px;
+    outline: none;
+  }
+  .form-group textarea:focus { border-color: var(--gold-dark); }
+
+  .img-upload-area {
+    border: 2px dashed var(--border); border-radius: 6px;
+    padding: 1.2rem; text-align: center; cursor: pointer;
+    transition: border-color .2s; font-size: .8rem; color: var(--text-muted);
+  }
+  .img-upload-area:hover { border-color: var(--gold-dark); color: var(--gold); }
+  .img-upload-area input { display: none; }
+
+  .img-preview-row { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .5rem; }
+  .img-preview {
+    width: 70px; height: 70px; border-radius: 4px; object-fit: cover;
+    border: 1px solid var(--border);
+  }
+
+  .modal-footer {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: .5rem;
+  }
+
+  /* ── Detail modal ── */
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .detail-coin-imgs { display: flex; gap: .75rem; justify-content: center; flex-wrap: wrap; }
+  .detail-coin-img {
+    width: 120px; height: 120px; border-radius: 50%; object-fit: cover;
+    box-shadow: 0 0 0 3px var(--gold-dark), 0 8px 24px rgba(0,0,0,.5);
+  }
+  .detail-coin-placeholder {
+    width: 120px; height: 120px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, var(--gold-light), var(--gold-dark));
+    box-shadow: 0 0 0 3px var(--gold-dark), 0 8px 24px rgba(0,0,0,.5);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2.5rem;
+  }
+  .detail-specs { display: flex; flex-direction: column; gap: .6rem; }
+  .spec-row { display: flex; justify-content: space-between; padding: .35rem 0; border-bottom: 1px solid var(--border); }
+  .spec-key { font-size: .7rem; color: var(--text-muted); letter-spacing: .06em; text-transform: uppercase; }
+  .spec-val { font-size: .8rem; color: var(--text); text-align: right; }
+  .detail-notes { font-size: .8rem; color: var(--text-muted); line-height: 1.6; padding: .75rem; background: var(--surface); border-radius: 4px; }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 1.5rem; right: 1.5rem;
+    background: var(--surface2); border: 1px solid var(--gold-dark);
+    color: var(--gold-light); padding: .7rem 1.2rem; border-radius: 6px;
+    font-size: .8rem; z-index: 9000;
+    transform: translateY(60px); opacity: 0;
+    transition: all .3s; pointer-events: none;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  @media (max-width: 640px) {
+    .shell { grid-template-columns: 1fr; }
+    aside { display: none; }
+    .form-grid { grid-template-columns: 1fr; }
+    .detail-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-coin"></div>
+    Numis<span>mateca</span>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-outline" onclick="exportCSV()">↓ CSV</button>
+    <button class="btn btn-gold" onclick="openAddModal()">+ Añadir moneda</button>
+  </div>
+</header>
+
+<div class="shell">
+  <!-- SIDEBAR -->
+  <aside>
+    <div class="sidebar-section">
+      <label>Buscar</label>
+      <div class="search-wrap">
+        <input type="text" id="searchInput" placeholder="País, año, denominación…" oninput="renderAll()">
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <label>País</label>
+      <select id="filterPais" onchange="renderAll()">
+        <option value="">Todos</option>
+      </select>
+    </div>
+
+    <div class="sidebar-section">
+      <label>Metal</label>
+      <select id="filterMetal" onchange="renderAll()">
+        <option value="">Todos</option>
+        <option>Plata</option>
+        <option>Oro</option>
+        <option>Cobre</option>
+        <option>Níquel</option>
+        <option>Bronce</option>
+        <option>Bimetálica</option>
+        <option>Aluminio</option>
+      </select>
+    </div>
+
+    <div class="sidebar-section">
+      <label>Estado</label>
+      <select id="filterEstado" onchange="renderAll()">
+        <option value="">Todos</option>
+        <option>UNC</option>
+        <option>AU</option>
+        <option>EF/XF</option>
+        <option>VF</option>
+        <option>F</option>
+        <option>VG</option>
+        <option>G</option>
+        <option>AG</option>
+      </select>
+    </div>
+
+    <div class="sidebar-section">
+      <label>Período</label>
+      <div class="filter-row">
+        <input type="number" id="añoDesde" placeholder="Desde" oninput="renderAll()" style="flex:1">
+        <input type="number" id="añoHasta" placeholder="Hasta" oninput="renderAll()" style="flex:1">
+      </div>
+    </div>
+
+    <div class="sidebar-section" style="margin-top:auto">
+      <label>Estadísticas</label>
+      <div class="stats-box">
+        <div class="stat">
+          <span class="stat-val" id="statTotal">0</span>
+          <span class="stat-lbl">Monedas</span>
+        </div>
+        <div class="stat">
+          <span class="stat-val" id="statPaises">0</span>
+          <span class="stat-lbl">Países</span>
+        </div>
+        <div class="stat">
+          <span class="stat-val" id="statValor">0</span>
+          <span class="stat-lbl">Valor total</span>
+        </div>
+        <div class="stat">
+          <span class="stat-val" id="statAnios">—</span>
+          <span class="stat-lbl">Años</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main>
+    <div class="toolbar">
+      <div style="font-size:.75rem; color:var(--text-muted)">
+        <span id="countLabel">0 monedas</span>
+      </div>
+      <div style="display:flex;gap:.5rem;align-items:center">
+        <select id="sortSelect" onchange="renderAll()" style="width:auto">
+          <option value="fecha_desc">Más reciente</option>
+          <option value="año_asc">Año ↑</option>
+          <option value="año_desc">Año ↓</option>
+          <option value="pais">País A-Z</option>
+          <option value="valor_desc">Valor ↓</option>
+        </select>
+        <div class="view-toggle">
+          <button class="view-btn active" id="btnGrid" onclick="setView('grid')" title="Cuadrícula">⊞</button>
+          <button class="view-btn" id="btnTable" onclick="setView('table')" title="Tabla">☰</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="coinContainer"></div>
+  </main>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitle">Nueva moneda</span>
+      <button class="modal-close" onclick="closeModal('addModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>País *</label>
+          <input type="text" id="fPais" placeholder="España, México, EE.UU.…">
+        </div>
+        <div class="form-group">
+          <label>Año *</label>
+          <input type="number" id="fAño" placeholder="1966">
+        </div>
+        <div class="form-group">
+          <label>Denominación *</label>
+          <input type="text" id="fDenom" placeholder="5 Pesetas, 1 Real…">
+        </div>
+        <div class="form-group">
+          <label>Metal</label>
+          <select id="fMetal">
+            <option value="">—</option>
+            <option>Plata</option><option>Oro</option><option>Cobre</option>
+            <option>Níquel</option><option>Bronce</option><option>Bimetálica</option><option>Aluminio</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Diámetro (mm)</label>
+          <input type="number" id="fDiam" placeholder="25">
+        </div>
+        <div class="form-group">
+          <label>Peso (g)</label>
+          <input type="number" id="fPeso" placeholder="5.5" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Estado de conservación</label>
+          <select id="fEstado">
+            <option value="">—</option>
+            <option>UNC</option><option>AU</option><option>EF/XF</option>
+            <option>VF</option><option>F</option><option>VG</option><option>G</option><option>AG</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Referencia (KM#, etc.)</label>
+          <input type="text" id="fRef" placeholder="KM#786">
+        </div>
+        <div class="form-group">
+          <label>Valor estimado (€/$)</label>
+          <input type="number" id="fValor" placeholder="0" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Canto</label>
+          <select id="fCanto">
+            <option value="">—</option>
+            <option>Liso</option><option>Estriado</option><option>Con leyenda</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Procedencia / lugar de adquisición</label>
+          <input type="text" id="fProc" placeholder="Subasta, herencia, canje…">
+        </div>
+        <div class="form-group full">
+          <label>Descripción del anverso</label>
+          <textarea id="fAnv" placeholder="Efigie del rey hacia la derecha…"></textarea>
+        </div>
+        <div class="form-group full">
+          <label>Descripción del reverso</label>
+          <textarea id="fRev" placeholder="Escudo de armas…"></textarea>
+        </div>
+        <div class="form-group full">
+          <label>Notas adicionales</label>
+          <textarea id="fNotas" placeholder="Variante, rareza, historia…"></textarea>
+        </div>
+        <div class="form-group full">
+          <label>Imágenes (anverso / reverso)</label>
+          <label class="img-upload-area" id="uploadLabel">
+            <input type="file" id="fImgs" accept="image/*" multiple onchange="handleImgs(event)">
+            📷 Haz clic o arrastra las fotos aquí
+          </label>
+          <div class="img-preview-row" id="imgPreviewRow"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('addModal')">Cancelar</button>
+      <button class="btn btn-gold" onclick="saveCoin()">Guardar moneda</button>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="detailTitle">—</span>
+      <button class="modal-close" onclick="closeModal('detailModal')">✕</button>
+    </div>
+    <div class="modal-body" id="detailBody"></div>
+    <div class="modal-footer" id="detailFooter"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────
+let coins = JSON.parse(localStorage.getItem('numismateca_coins') || '[]');
+let currentView = 'grid';
+let editingId = null;
+let pendingImgs = [];   // base64 strings
+
+// ── Persistence ────────────────────────────────────
+function save() { localStorage.setItem('numismateca_coins', JSON.stringify(coins)); }
+
+// ── Toast ──────────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── View toggle ────────────────────────────────────
+function setView(v) {
+  currentView = v;
+  document.getElementById('btnGrid').classList.toggle('active', v === 'grid');
+  document.getElementById('btnTable').classList.toggle('active', v === 'table');
+  renderAll();
+}
+
+// ── Filter & sort ──────────────────────────────────
+function getFiltered() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const pais = document.getElementById('filterPais').value;
+  const metal = document.getElementById('filterMetal').value;
+  const estado = document.getElementById('filterEstado').value;
+  const desde = parseInt(document.getElementById('añoDesde').value) || 0;
+  const hasta = parseInt(document.getElementById('añoHasta').value) || 9999;
+  const sort = document.getElementById('sortSelect').value;
+
+  let list = coins.filter(c => {
+    if (q && !JSON.stringify(c).toLowerCase().includes(q)) return false;
+    if (pais && c.pais !== pais) return false;
+    if (metal && c.metal !== metal) return false;
+    if (estado && c.estado !== estado) return false;
+    const y = parseInt(c.año) || 0;
+    if (y && (y < desde || y > hasta)) return false;
+    return true;
+  });
+
+  list.sort((a,b) => {
+    if (sort === 'año_asc')  return (parseInt(a.año)||0) - (parseInt(b.año)||0);
+    if (sort === 'año_desc') return (parseInt(b.año)||0) - (parseInt(a.año)||0);
+    if (sort === 'pais')     return (a.pais||'').localeCompare(b.pais||'');
+    if (sort === 'valor_desc') return (parseFloat(b.valor)||0) - (parseFloat(a.valor)||0);
+    return b.id - a.id; // fecha_desc
+  });
+  return list;
+}
+
+// ── Render ─────────────────────────────────────────
+function renderAll() {
+  const list = getFiltered();
+  updateSidebar(list);
+  document.getElementById('countLabel').textContent = `${list.length} moneda${list.length!==1?'s':''}`;
+  const c = document.getElementById('coinContainer');
+  if (!list.length) { c.innerHTML = emptyState(); return; }
+  c.innerHTML = currentView === 'grid' ? renderGrid(list) : renderTable(list);
+}
+
+function emptyState() {
+  return `<div class="empty-state">
+    <div class="empty-icon">🪙</div>
+    <h3>Sin monedas aún</h3>
+    <p>Añade tu primera pieza con el botón superior.</p>
+  </div>`;
+}
+
+function gradeClass(g) {
+  if (!g) return '';
+  if (g === 'UNC') return 'grade-unc';
+  if (['AU','EF/XF','VF'].includes(g)) return 'grade-vf';
+  return '';
+}
+
+function renderGrid(list) {
+  return `<div class="coin-grid">${list.map(c => `
+    <div class="coin-card" onclick="openDetail(${c.id})">
+      <div class="coin-img-wrap">
+        ${c.imgs && c.imgs[0]
+          ? `<img class="coin-img" src="${c.imgs[0]}" alt="${c.denom}">`
+          : `<span style="filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))">🪙</span>`}
+      </div>
+      <div class="coin-body">
+        <div class="coin-country">${c.pais||'—'}</div>
+        <div class="coin-name">${c.denom||'Sin nombre'}</div>
+        <div class="coin-meta">
+          <span class="coin-year">${c.año||'—'} ${c.metal ? '· '+c.metal : ''}</span>
+          ${c.estado ? `<span class="grade-badge ${gradeClass(c.estado)}">${c.estado}</span>` : ''}
+        </div>
+      </div>
+    </div>`).join('')}</div>`;
+}
+
+function renderTable(list) {
+  return `<table class="coin-table">
+    <thead><tr>
+      <th>País</th><th>Año</th><th>Denominación</th>
+      <th>Metal</th><th>Estado</th><th>Valor</th><th>KM#</th>
+    </tr></thead>
+    <tbody>${list.map(c => `
+      <tr onclick="openDetail(${c.id})">
+        <td>${c.pais||'—'}</td>
+        <td>${c.año||'—'}</td>
+        <td style="color:var(--gold-light)">${c.denom||'—'}</td>
+        <td>${c.metal||'—'}</td>
+        <td>${c.estado ? `<span class="grade-badge ${gradeClass(c.estado)}">${c.estado}</span>` : '—'}</td>
+        <td>${c.valor ? '€'+parseFloat(c.valor).toFixed(2) : '—'}</td>
+        <td style="color:var(--text-muted)">${c.ref||'—'}</td>
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+// ── Sidebar stats & filters ─────────────────────────
+function updateSidebar(list) {
+  const all = coins;
+  document.getElementById('statTotal').textContent = all.length;
+  const paises = [...new Set(all.map(c => c.pais).filter(Boolean))];
+  document.getElementById('statPaises').textContent = paises.length;
+  const total = all.reduce((s,c) => s + (parseFloat(c.valor)||0), 0);
+  document.getElementById('statValor').textContent = total ? '€'+Math.round(total) : '0';
+  const años = all.map(c=>parseInt(c.año)).filter(Boolean);
+  document.getElementById('statAnios').textContent = años.length ? Math.min(...años)+'–'+Math.max(...años) : '—';
+
+  // update país filter
+  const sel = document.getElementById('filterPais');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Todos</option>' + paises.sort().map(p=>`<option>${p}</option>`).join('');
+  sel.value = cur;
+}
+
+// ── Modal helpers ──────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  if (id === 'addModal') { resetForm(); }
+}
+
+function resetForm() {
+  ['fPais','fAño','fDenom','fMetal','fDiam','fPeso','fEstado','fRef',
+   'fValor','fCanto','fProc','fAnv','fRev','fNotas'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  document.getElementById('imgPreviewRow').innerHTML = '';
+  document.getElementById('modalTitle').textContent = 'Nueva moneda';
+  editingId = null;
+  pendingImgs = [];
+}
+
+function openAddModal() { resetForm(); openModal('addModal'); }
+
+// ── Image handling ─────────────────────────────────
+function handleImgs(e) {
+  pendingImgs = [];
+  const row = document.getElementById('imgPreviewRow');
+  row.innerHTML = '';
+  [...e.target.files].forEach(f => {
+    const r = new FileReader();
+    r.onload = ev => {
+      pendingImgs.push(ev.target.result);
+      const img = document.createElement('img');
+      img.className = 'img-preview'; img.src = ev.target.result;
+      row.appendChild(img);
+    };
+    r.readAsDataURL(f);
+  });
+}
+
+// ── Save ────────────────────────────────────────────
+function saveCoin() {
+  const pais  = document.getElementById('fPais').value.trim();
+  const año   = document.getElementById('fAño').value.trim();
+  const denom = document.getElementById('fDenom').value.trim();
+  if (!pais || !año || !denom) { toast('⚠️ País, año y denominación son obligatorios'); return; }
+
+  const coin = {
+    id: editingId || Date.now(),
+    pais, año, denom,
+    metal:  document.getElementById('fMetal').value,
+    diam:   document.getElementById('fDiam').value,
+    peso:   document.getElementById('fPeso').value,
+    estado: document.getElementById('fEstado').value,
+    ref:    document.getElementById('fRef').value.trim(),
+    valor:  document.getElementById('fValor').value,
+    canto:  document.getElementById('fCanto').value,
+    proc:   document.getElementById('fProc').value.trim(),
+    anv:    document.getElementById('fAnv').value.trim(),
+    rev:    document.getElementById('fRev').value.trim(),
+    notas:  document.getElementById('fNotas').value.trim(),
+    imgs:   pendingImgs.length ? pendingImgs : (editingId ? (coins.find(c=>c.id===editingId)||{}).imgs||[] : []),
+  };
+
+  if (editingId) {
+    const idx = coins.findIndex(c => c.id === editingId);
+    if (idx >= 0) coins[idx] = coin;
+  } else {
+    coins.push(coin);
+  }
+  save(); renderAll(); closeModal('addModal');
+  toast(editingId ? '✓ Moneda actualizada' : '✓ Moneda añadida');
+}
+
+// ── Detail ─────────────────────────────────────────
+function openDetail(id) {
+  const c = coins.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('detailTitle').textContent = `${c.denom} · ${c.pais} ${c.año}`;
+
+  const specs = [
+    ['Metal', c.metal], ['Diámetro', c.diam ? c.diam+' mm' : null],
+    ['Peso', c.peso ? c.peso+' g' : null], ['Canto', c.canto],
+    ['Estado', c.estado], ['Referencia', c.ref],
+    ['Valor estimado', c.valor ? '€'+parseFloat(c.valor).toFixed(2) : null],
+    ['Procedencia', c.proc],
+  ].filter(([,v]) => v);
+
+  document.getElementById('detailBody').innerHTML = `
+    <div style="text-align:center; margin-bottom:1rem">
+      <div class="detail-coin-imgs">
+        ${c.imgs && c.imgs.length
+          ? c.imgs.map(src=>`<img class="detail-coin-img" src="${src}">`).join('')
+          : `<div class="detail-coin-placeholder">🪙</div>`}
+      </div>
+    </div>
+    <div class="detail-specs">
+      ${specs.map(([k,v]) => `
+        <div class="spec-row">
+          <span class="spec-key">${k}</span>
+          <span class="spec-val">${v}</span>
+        </div>`).join('')}
+    </div>
+    ${c.anv ? `<div style="margin-top:.75rem"><div class="spec-key" style="margin-bottom:.3rem">Anverso</div><div class="detail-notes">${c.anv}</div></div>` : ''}
+    ${c.rev ? `<div style="margin-top:.5rem"><div class="spec-key" style="margin-bottom:.3rem">Reverso</div><div class="detail-notes">${c.rev}</div></div>` : ''}
+    ${c.notas ? `<div style="margin-top:.5rem"><div class="spec-key" style="margin-bottom:.3rem">Notas</div><div class="detail-notes">${c.notas}</div></div>` : ''}
+  `;
+
+  document.getElementById('detailFooter').innerHTML = `
+    <button class="btn btn-danger" onclick="deleteCoin(${id})">🗑 Eliminar</button>
+    <button class="btn btn-outline" onclick="closeModal('detailModal')">Cerrar</button>
+    <button class="btn btn-gold" onclick="editCoin(${id})">✎ Editar</button>
+  `;
+  openModal('detailModal');
+}
+
+function editCoin(id) {
+  const c = coins.find(x => x.id === id);
+  if (!c) return;
+  closeModal('detailModal');
+  resetForm();
+  editingId = id;
+  document.getElementById('modalTitle').textContent = 'Editar moneda';
+  document.getElementById('fPais').value  = c.pais||'';
+  document.getElementById('fAño').value   = c.año||'';
+  document.getElementById('fDenom').value = c.denom||'';
+  document.getElementById('fMetal').value = c.metal||'';
+  document.getElementById('fDiam').value  = c.diam||'';
+  document.getElementById('fPeso').value  = c.peso||'';
+  document.getElementById('fEstado').value= c.estado||'';
+  document.getElementById('fRef').value   = c.ref||'';
+  document.getElementById('fValor').value = c.valor||'';
+  document.getElementById('fCanto').value = c.canto||'';
+  document.getElementById('fProc').value  = c.proc||'';
+  document.getElementById('fAnv').value   = c.anv||'';
+  document.getElementById('fRev').value   = c.rev||'';
+  document.getElementById('fNotas').value = c.notas||'';
+  if (c.imgs && c.imgs.length) {
+    pendingImgs = [...c.imgs];
+    const row = document.getElementById('imgPreviewRow');
+    c.imgs.forEach(src => {
+      const img = document.createElement('img');
+      img.className = 'img-preview'; img.src = src;
+      row.appendChild(img);
+    });
+  }
+  openModal('addModal');
+}
+
+function deleteCoin(id) {
+  if (!confirm('¿Eliminar esta moneda del catálogo?')) return;
+  coins = coins.filter(c => c.id !== id);
+  save(); renderAll(); closeModal('detailModal');
+  toast('🗑 Moneda eliminada');
+}
+
+// ── CSV Export ─────────────────────────────────────
+function exportCSV() {
+  if (!coins.length) { toast('No hay monedas para exportar'); return; }
+  const cols = ['pais','año','denom','metal','diam','peso','estado','ref','valor','canto','proc','anv','rev','notas'];
+  const header = ['País','Año','Denominación','Metal','Diámetro(mm)','Peso(g)','Estado','Ref.KM#','Valor','Canto','Procedencia','Anverso','Reverso','Notas'];
+  const rows = [header, ...coins.map(c => cols.map(k => `"${(c[k]||'').toString().replace(/"/g,'""')}"`))];
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,\uFEFF' + encodeURIComponent(csv);
+  a.download = 'numismateca.csv';
+  a.click();
+  toast('✓ CSV exportado');
+}
+
+// ── Close on overlay click ─────────────────────────
+document.querySelectorAll('.modal-overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) closeModal(o.id); });
+});
+
+// ── Init ────────────────────────────────────────────
+renderAll();
+</script>
+</body>
+</html>
